@@ -40,18 +40,101 @@
 
   // Chapter pages live at /<site slug>-chapter-<n>/, but the site slug can differ
   // from ours (`883432-eleceed` -> `eleceed-chapter-1`) and numbers can be padded
-  // (`00-1` = 0.1), so read the real link off the series page. Falls back to it.
+  // (`00-1` = 0.1) or carry a tail (`179-end`, `1053a`, `92-1-90-5`), so read the
+  // real link off the series page. A whole number also takes a range or an
+  // alternate number (`91-93`, `253-203`) when no exact link exists. Falls back to it.
   /** @param {string} series @param {number} number */
   async function chapterUrl(series, number) {
     try {
       const res = await http.fetch({ url: series })
-      const re = /href="(https:\/\/bacakomik\.my\/[^"]+-chapter-(\d+)(?:-(\d+))?\/?)"/g
+      const re = /href="(https:\/\/bacakomik\.my\/[^"]+?-chapter-(\d+)(?:-(\d+))?([^"\/]*)\/?)"/g
+      let loose = null
       let m
       while ((m = re.exec(res.body || ''))) {
-        if (Number(`${m[2]}.${m[3] || 0}`) === number) return m[1]
+        // A tail stuck to the number (`1053a`, `1002hq`) is a part or a copy.
+        const glued = /^[a-z]/i.test(m[4])
+        if (!glued && Number(`${m[2]}.${m[3] || 0}`) === number) return m[1]
+        // A short second number is a decimal (`1053-5`), not a range. Lowest link
+        // wins, so `1053a` beats `1053b` in a newest-first list.
+        const whole = !m[3] || m[3].length >= m[2].length
+        if (whole && Number(m[2]) === number && (!loose || m[1] < loose)) loose = m[1]
+      }
+      if (loose) return loose
+      // Some links carry no `-chapter-<n>` at all (`<site slug>/`, `<site slug>-2/`),
+      // so take the number from the list entry's text: `Chapter <chapter> 2 </chapter>`.
+      const item = /class="lchx"><a href="(https:\/\/bacakomik\.my\/[^"]+)">\s*Chapter\s*<chapter>\s*(\d+(?:[.,]\d+)?)(?:\s|<)/g
+      while ((m = item.exec(res.body || ''))) {
+        if (Number(m[2].replace(',', '.')) === number) return m[1]
       }
     } catch (_) {}
     return series
+  }
+
+  // The API's image list can go stale: old image hosts answer every request with
+  // a "Baca Komik Ini Di BACAKOMIK.CO" placeholder (solo-leveling). The chapter
+  // page always points at the live hosts, so read the images there. [] = use the API's.
+  /** @param {string} slug @param {number} number @returns {Promise<string[]>} */
+  async function siteImages(slug, number) {
+    const series = `${SITE}/komik/${enc(slug)}/`
+    const url = await chapterUrl(series, number)
+    return url === series ? [] : pageImages(url)
+  }
+
+  // Images in a chapter page's reader block, [] when the page has none.
+  /** @param {string} url @returns {Promise<string[]>} */
+  async function pageImages(url) {
+    try {
+      const res = await http.fetch({ url })
+      const body = res.body || ''
+      const start = body.indexOf('id="chimg')
+      if (res.status !== 200 || start < 0) return []
+      const end = body.indexOf('<script', start)
+      const reader = body.slice(start, end < 0 ? body.length : end)
+      const images = []
+      const re = /data-lazy-src="(https?:\/\/[^"]+)"/g
+      let m
+      // Folders can hold spaces (`179 End`).
+      while ((m = re.exec(reader))) images.push(m[1].replace(/ /g, '%20'))
+      return images
+    } catch (_) {
+      return []
+    }
+  }
+
+  /** @param {string} url */
+  const host = (url) => (url.match(/^https?:\/\/([^\/]+)/) || [])[1] || ''
+
+  // When the site's own link to a chapter is broken (`<site slug>/` can land on
+  // the series archive instead), read the chapter post's images over WordPress
+  // REST. Those name an origin host (`master.komikcdn.me`) that answers 403;
+  // the site serves the same paths from other hosts, so borrow the hosts another
+  // chapter page of the series uses. [] = no luck.
+  /** @param {string} slug @param {number} postId @returns {Promise<string[]>} */
+  async function postImages(slug, postId) {
+    try {
+      const res = await http.fetch({ url: `${SITE}/wp-json/wp/v2/posts/${postId}?_fields=content` })
+      if (res.status !== 200) return []
+      const html = (JSON.parse(res.body).content || {}).rendered || ''
+      const images = []
+      const re = /<img[^>]+?src="(https?:\/\/[^"]+)"/g
+      let m
+      while ((m = re.exec(html))) images.push(m[1].replace(/ /g, '%20'))
+      if (!images.length) return []
+
+      const list = await http.fetch({ url: `${SITE}/komik/${enc(slug)}/` })
+      const links = []
+      const item = /class="lchx"><a href="(https:\/\/bacakomik\.my\/[^"]+)"/g
+      while ((m = item.exec(list.body || ''))) links.push(m[1])
+      for (const link of links.slice(0, 3)) {
+        const live = (await pageImages(link)).map(host)
+        const hosts = [...new Set(live)]
+        if (!hosts.length) continue
+        return images.map((u, i) =>
+          hosts.includes(host(u)) ? u : u.replace(/^(https?:\/\/)[^\/]+/, `$1${hosts[i % hosts.length]}`),
+        )
+      }
+    } catch (_) {}
+    return []
   }
 
   const ALL = { value: '', label: 'All' }
@@ -158,13 +241,17 @@
     },
 
     async chapter(slug, number) {
-      const { data: d } = await get(`/series/${enc(slug)}/chapters/${enc(String(number))}`)
+      const [{ data: d }, page] = await Promise.all([
+        get(`/series/${enc(slug)}/chapters/${enc(String(number))}`),
+        siteImages(slug, Number(number)),
+      ])
+      const site = page.length || d.id == null ? page : await postImages(slug, d.id)
       return {
         number: Number(d.number),
         title: str(d.title),
         prev: num(d.prev),
         next: num(d.next),
-        images: (d.images || []).map(String),
+        images: site.length ? site : (d.images || []).map(String),
       }
     },
   })
