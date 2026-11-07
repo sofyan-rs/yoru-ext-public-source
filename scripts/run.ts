@@ -168,6 +168,14 @@ const isStr = (v: unknown) => typeof v === 'string'
 const isNum = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
 const orNull = (f: (v: unknown) => boolean) => (v: unknown) => v === null || f(v)
 
+// Optional: every alternative title, without the main title.
+function checkAltTitles(where: string, s: any) {
+  if (!('altTitles' in s) || s.altTitles === null) return
+  if (!Array.isArray(s.altTitles) || !s.altTitles.every((t: unknown) => isStr(t) && t.trim() === t && t !== '' && t !== s.title)) {
+    throw new Error(`${where}: bad "altTitles": ${JSON.stringify(s.altTitles)}`)
+  }
+}
+
 function check(where: string, obj: any, shape: Record<string, (v: unknown) => boolean>) {
   if (!obj || typeof obj !== 'object') throw new Error(`${where}: expected object, got ${JSON.stringify(obj)}`)
   for (const [k, ok] of Object.entries(shape)) {
@@ -241,7 +249,10 @@ async function smoke(id: string, ext: any) {
   const browse = async (where: string, params: any) => {
     const page = await ext.browse(params)
     check(where, page, { items: Array.isArray, hasNext: (v) => typeof v === 'boolean' })
-    page.items.forEach((s: any, i: number) => check(`${where}.items[${i}]`, s, SERIES))
+    page.items.forEach((s: any, i: number) => {
+      check(`${where}.items[${i}]`, s, SERIES)
+      checkAltTitles(`${where}.items[${i}]`, s)
+    })
     if (!page.items.length) throw new Error(`${where}: no items`)
     return page
   }
@@ -277,6 +288,7 @@ async function smoke(id: string, ext: any) {
   }
   const detail = await ext.series(slug)
   check(`series(${slug})`, detail, DETAIL)
+  checkAltTitles(`series(${slug})`, detail)
   detail.genres.forEach((g: any, i: number) => check(`series().genres[${i}]`, g, GENRE))
   const unknown = detail.genres.filter((g: any) => !genre.options.some((o: any) => o.value === g.id))
   if (unknown.length) throw new Error(`series().genres: ids not in genre group: ${short(unknown)}`)
