@@ -1,6 +1,6 @@
-# BacaKomik Extensions
+# Yoru Extensions
 
-Source repository for the BacaKomik app's extensions. Each extension is a plain
+Source repository for the Yoru app's extensions. Each extension is a plain
 JavaScript file that the app downloads and runs inside QuickJS.
 
 This is the public part of the repository: the host typings, the build and
@@ -14,7 +14,7 @@ or to host a third-party extension repository the app can add.
 Add this repository in the app with:
 
 ```
-https://sofyan-rs.github.io/bacakomik-ext-public-source/index.json
+https://sofyan-rs.github.io/yoru-ext-public-source/index.json
 ```
 
 That is GitHub Pages serving `dist/` as static files, deployed by the
@@ -194,7 +194,7 @@ shows the name's first letter. Changing only the icon needs no version bump.
 
 ```json
 {
-  "name": "BacaKomik Extensions",
+  "name": "Yoru Extensions",
   "extensions": [
     { "id": "...", "name": "...", "lang": "id", "version": "1.2.0", "apiVersion": 1,
       "baseUrl": "...", "nsfw": false,

@@ -8,7 +8,7 @@ add or change an extension, follow [CONTRIBUTION.md](CONTRIBUTION.md).
 ```
  you write                 bun run build              git push main             the app
 ┌──────────────┐        ┌──────────────────┐       ┌──────────────────┐      ┌──────────────┐
-│ src/<id>/    │ ─────► │ dist/index.json  │ ────► │ GitHub Pages     │ ───► │ BacaKomik app│
+│ src/<id>/    │ ─────► │ dist/index.json  │ ────► │ GitHub Pages     │ ───► │ Yoru app     │
 │  meta.json   │        │ dist/extensions/ │       │ (static files)   │      │ runs the .js │
 │  index.js    │        │  <id>.v<ver>.js  │       │                  │      │ in QuickJS   │
 └──────────────┘        └──────────────────┘       └──────────────────┘      └──────────────┘
@@ -168,4 +168,4 @@ an array (one item). A missing key means "use the default".
 
 Manual deploy: Actions > Publish > Run workflow.
 
-The app's repository URL is `https://sofyan-rs.github.io/bacakomik-ext-public-source/index.json`.
+The app's repository URL is `https://sofyan-rs.github.io/yoru-ext-public-source/index.json`.
