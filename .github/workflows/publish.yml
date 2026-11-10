@@ -1,5 +1,5 @@
 # Builds the extensions and deploys dist/ to GitHub Pages
-# (https://sofyan-rs.github.io/bacakomik-ext-public-source/index.json).
+# (https://sofyan-rs.github.io/yoru-ext-public-source/index.json).
 #
 # Setup, once: this repo > Settings > Pages > Source: "GitHub Actions".
 name: Publish

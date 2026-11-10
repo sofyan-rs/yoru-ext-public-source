@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "bacakomik-ext",
+      "name": "yoru-ext",
       "devDependencies": {
         "node-html-parser": "^7.0.1",
         "quickjs-emscripten": "0.10.0",
