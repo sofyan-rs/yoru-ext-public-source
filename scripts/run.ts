@@ -137,8 +137,9 @@ export function loadExtension(
         const pageFetch = (input: string, init: RequestInit = {}) =>
           fetch(new URL(input, origin), { ...init, headers: { 'User-Agent': DEFAULT_UA, ...(init.headers as any) } })
         const body = typeof script === 'function' ? `return await (${String(script)})(...args)` : String(script)
-        // Scripts reach the page's fetch as fetch or globalThis.fetch.
-        const page = { fetch: pageFetch }
+        // Scripts reach the page's fetch as fetch or globalThis.fetch, and the
+        // other browser-like globals (crypto, TextEncoder, ...) through globalThis.
+        const page = Object.assign(Object.create(globalThis), { fetch: pageFetch })
         const fn = new Function('fetch', 'globalThis', 'args', `return (async () => { ${body} })()`)
         return JSON.parse(JSON.stringify(await fn(pageFetch, page, args)))
       },
